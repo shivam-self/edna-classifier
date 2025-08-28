@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>eDNA Analysis Results</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+    <style>
+        body { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; }
+        .card { box-shadow: 0 10px 30px rgba(0,0,0,0.3); border: none; margin-bottom: 20px; }
+        .confidence-high { background-color: #d4edda !important; }
+        .confidence-medium { background-color: #fff3cd !important; }
+        .confidence-low { background-color: #f8d7da !important; }
+        .new-species-alert { background-color: #d1ecf1; border-left: 5px solid #17a2b8; }
+        .chart-container { position: relative; height: 300px; margin-bottom: 20px; }
+        #map { height: 300px; border-radius: 10px; }
+        .filter-buttons { margin-bottom: 20px; }
+        .phylo-tree { max-width: 100%; height: 300px; object-fit: contain; border-radius: 10px; }
+    </style>
+</head>
+<body>
+    <div class="container-fluid mt-4">
+        <div class="row">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header bg-success text-white">
+                        <h3><i class="fas fa-microscope"></i> Interactive eDNA Analysis Dashboard</h3>
+                        <p class="mb-0">File: {{ filename }}</p>
+                    </div>
+                    <div class="card-body">
+                        <!-- Summary Statistics -->
+                        <div class="row mb-4">
+                            <div class="col-md-3">
+                                <div class="text-center">
+                                    <h4 class="text-primary">{{ results|length }}</h4>
+                                    <small class="text-muted">Sequences Analyzed</small>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="text-center">
+                                    <h4 class="text-success">{{ results|selectattr('confidence_score', 'ge', 4)|list|length }}</h4>
+                                    <small class="text-muted">High Confidence</small>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="text-center">
+                                    <h4 class="text-warning">{{ results|selectattr('confidence_score', 'le', 2)|list|length }}</h4>
+                                    <small class="text-muted">Potential New Species</small>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="text-center">
+                                    {% if results_file %}
+                                        <a href="{{ url_for('download_results', filename=results_file) }}" class="btn btn-primary">
+                                            <i class="fas fa-download"></i> Download CSV
+                                        </a>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Real-time Filtering Controls -->
+                        <div class="filter-buttons text-center">
+                            <h5>Filter by Confidence Level:</h5>
+                            <button class="btn btn-outline-primary filter-btn active" data-confidence="all">All Species</button>
+                            <button class="btn btn-outline-success filter-btn" data-confidence="high">High (4-5)</button>
+                            <button class="btn btn-outline-warning filter-btn" data-confidence="medium">Medium (3)</button>
+                            <button class="btn btn-outline-danger filter-btn" data-confidence="low">Low (1-2)</button>
+                        </div>
+
+                        <!-- Interactive Visualizations -->
+                        <div class="row mb-4">
+                            <!-- Species Abundance Pie Chart -->
+                            <div class="col-md-6">
+                                <div class="card">
+                                    <div class="card-header">
+                                        <h5><i class="fas fa-chart-pie"></i> Species Abundance</h5>
+                                    </div>
+                                    <div class="card-body">
+                                        <div class="chart-container">
+                                            <canvas id="speciesChart"></canvas>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Confidence Score Histogram -->
+                            <div class="col-md-6">
+                                <div class="card">
+                                    <div class="card-header">
+                                        <h5><i class="fas fa-chart-bar"></i> Confidence Distribution</h5>
+                                    </div>
+                                    <div class="card-body">
+                                        <div class="chart-container">
+                                            <canvas id="confidenceChart"></canvas>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row mb-4">
+                            <!-- Geographic Mapping -->
+                            <div class="col-md-6">
+                                <div class="card">
+                                    <div class="card-header">
+                                        <h5><i class="fas fa-map-marked-alt"></i> Sample Locations</h5>
+                                    </div>
+                                    <div class="card-body">
+                                        <div id="map"></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Phylogenetic Tree -->
+                            <div class="col-md-6">
+                                <div class="card">
+                                    <div class="card-header">
+                                        <h5><i class="fas fa-project-diagram"></i> Phylogenetic Relationships</h5>
+                                    </div>
+                                    <div class="card-body text-center">
+                                        <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/7/70/Phylogenetic_tree.svg/400px-Phylogenetic_tree.svg.png" 
+                                             class="phylo-tree" alt="Phylogenetic Tree">
+                                        <p class="text-muted mt-2">Interactive phylogenetic tree visualization</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Results Table -->
+                        <div class="table-responsive">
+                            <table class="table table-striped" id="resultsTable">
+                                <thead class="table-dark">
+                                    <tr>
+                                        <th>Sequence ID</th>
+                                        <th>Species</th>
+                                        <th>Common Name</th>
+                                        <th>Family</th>
+                                        <th>Habitat</th>
+                                        <th>Identity %</th>
+                                        <th>Confidence</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for result in results %}
+                                    <tr class="result-row {% if result.confidence_score >= 4 %}confidence-high{% elif result.confidence_score >= 3 %}confidence-medium{% else %}confidence-low{% endif %}" 
+                                        data-confidence="{{ 'high' if result.confidence_score >= 4 else 'medium' if result.confidence_score >= 3 else 'low' }}">
+                                        <td><code>{{ result.sequence_id }}</code></td>
+                                        <td><em>{{ result.species }}</em></td>
+                                        <td>{{ result.common_name }}</td>
+                                        <td>{{ result.family }}</td>
+                                        <td>
+                                            <span class="badge bg-info">{{ result.habitat }}</span>
+                                        </td>
+                                        <td>
+                                            <div class="progress" style="height: 20px;">
+                                                <div class="progress-bar" role="progressbar" style="width: {{ result.identity_percent }}%">
+                                                    {{ result.identity_percent }}%
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <span class="badge {% if result.confidence_score >= 4 %}bg-success{% elif result.confidence_score >= 3 %}bg-warning{% else %}bg-danger{% endif %}">
+                                                {{ result.confidence_score }}/5
+                                            </span>
+                                        </td>
+                                        <td>
+                                            {% if result.confidence_score <= 2 %}
+                                                <span class="badge bg-danger">
+                                                    <i class="fas fa-exclamation-triangle"></i> {{ result.status }}
+                                                </span>
+                                            {% else %}
+                                                {{ result.status }}
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        <div class="text-center mt-4">
+                            <a href="{{ url_for('home') }}" class="btn btn-primary">
+                                <i class="fas fa-upload"></i> Analyze Another File
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <script>
+        // Prepare data from Flask template
+        const results = {{ results | tojson }};
+        
+        // 1. Species Abundance Pie Chart
+        const speciesCounts = {};
+        results.forEach(result => {
+            const species = result.common_name;
+            speciesCounts[species] = (speciesCounts[species] || 0) + 1;
+        });
+
+        const speciesCtx = document.getElementById('speciesChart').getContext('2d');
+        const speciesChart = new Chart(speciesCtx, {
+            type: 'pie',
+            data: {
+                labels: Object.keys(speciesCounts),
+                datasets: [{
+                    data: Object.values(speciesCounts),
+                    backgroundColor: [
+                        '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', 
+                        '#9966FF', '#FF9F40', '#FF6384', '#C9CBCF'
+                    ]
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom'
+                    }
+                }
+            }
+        });
+
+        // 2. Confidence Score Histogram
+        const confidenceCounts = {1: 0, 2: 0, 3: 0, 4: 0, 5: 0};
+        results.forEach(result => {
+            confidenceCounts[result.confidence_score]++;
+        });
+
+        const confidenceCtx = document.getElementById('confidenceChart').getContext('2d');
+        const confidenceChart = new Chart(confidenceCtx, {
+            type: 'bar',
+            data: {
+                labels: ['1 Star', '2 Stars', '3 Stars', '4 Stars', '5 Stars'],
+                datasets: [{
+                    label: 'Number of Sequences',
+                    data: Object.values(confidenceCounts),
+                    backgroundColor: ['#ff4444', '#ff8800', '#ffbb33', '#00C851', '#007E33']
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            stepSize: 1
+                        }
+                    }
+                }
+            }
+        });
+
+        // 3. Geographic Map
+        const map = L.map('map').setView([35.0, -120.0], 6);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+
+        // Sample locations (you can make this dynamic)
+        const sampleLocations = [
+            {name: "Monterey Bay, CA", lat: 35.2431, lng: -120.8750},
+            {name: "Big Sur Coast", lat: 35.6595, lng: -121.1879},
+            {name: "San Francisco Bay", lat: 37.7749, lng: -122.4194},
+            {name: "Santa Barbara Channel", lat: 34.4208, lng: -119.6982}
+        ];
+
+        sampleLocations.forEach(location => {
+            L.marker([location.lat, location.lng])
+                .addTo(map)
+                .bindPopup(`<b>${location.name}</b><br>Sample collection site`);
+        });
+
+        // 4. Real-time Filtering
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                // Update active button
+                document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                
+                const filter = this.dataset.confidence;
+                const rows = document.querySelectorAll('.result-row');
+                
+                rows.forEach(row => {
+                    if (filter === 'all') {
+                        row.style.display = '';
+                    } else {
+                        const rowConfidence = row.dataset.confidence;
+                        row.style.display = rowConfidence === filter ? '' : 'none';
+                    }
+                });
+                
+                // Update charts based on filtered data
+                updateChartsWithFilter(filter);
+            });
+        });
+
+        function updateChartsWithFilter(filter) {
+            let filteredResults = results;
+            
+            if (filter !== 'all') {
+                filteredResults = results.filter(result => {
+                    if (filter === 'high') return result.confidence_score >= 4;
+                    if (filter === 'medium') return result.confidence_score === 3;
+                    if (filter === 'low') return result.confidence_score <= 2;
+                });
+            }
+            
+            // Update species chart
+            const filteredSpeciesCounts = {};
+            filteredResults.forEach(result => {
+                const species = result.common_name;
+                filteredSpeciesCounts[species] = (filteredSpeciesCounts[species] || 0) + 1;
+            });
+            
+            speciesChart.data.labels = Object.keys(filteredSpeciesCounts);
+            speciesChart.data.datasets[0].data = Object.values(filteredSpeciesCounts);
+            speciesChart.update();
+        }
+    </script>
+</body>
+</html>
