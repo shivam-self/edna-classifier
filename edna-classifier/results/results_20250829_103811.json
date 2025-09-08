@@ -1,0 +1,57 @@
+[
+  {
+    "species": "Thunnus albacares",
+    "family": "Scombridae",
+    "common_name": "Yellowfin Tuna",
+    "habitat": "Pelagic",
+    "identity_percent": 100.0,
+    "confidence_score": 5,
+    "status": "High confidence match",
+    "sequence_id": "Sample_Tuna_1",
+    "sequence": "ATGGCACCCGGCTCGAGCTACTGGTCAACAAGATCCTATGATGGTCAGTGCCGAGAACTGCTCGATGACGAAGAAGAGGGTCT"
+  },
+  {
+    "species": "Gadus morhua",
+    "family": "Gadidae",
+    "common_name": "Atlantic Cod",
+    "habitat": "Demersal",
+    "identity_percent": 100.0,
+    "confidence_score": 5,
+    "status": "High confidence match",
+    "sequence_id": "Sample_Cod_1",
+    "sequence": "ATGGCACCTGGTTCAAGTCACTGGTCAACAAGATCCTCTGATGGTTAGTGCCGAGAACTGCTCGATGACGAAGAAGAGGGTTT"
+  },
+  {
+    "species": "Scomber scombrus",
+    "family": "Scombridae",
+    "common_name": "Atlantic Mackerel",
+    "habitat": "Pelagic",
+    "identity_percent": 93.98,
+    "confidence_score": 2,
+    "status": "Potential match",
+    "sequence_id": "Sample_Unknown_1",
+    "sequence": "ATGGCACCGGGCTCGAGTTACTGGTCAACAAGATCCTCTGATGGTTAGCGCCGAGAACTGCTCGATGACGAAGAAGAGGGTAA"
+  },
+  {
+    "species": "Scomber scombrus",
+    "family": "Scombridae",
+    "common_name": "Atlantic Mackerel",
+    "habitat": "Pelagic",
+    "identity_percent": 100.0,
+    "confidence_score": 5,
+    "status": "High confidence match",
+    "sequence_id": "Sample_Mackerel_1",
+    "sequence": "ATGGCACCAGGCTCGAGTTACTGGTCAACAAGATCCTATGATGGTCAGTGCCGAGAACTGCTCGATGACGAAGAAGAGGGTCA"
+  },
+  {
+    "species": "Salmo salar",
+    "family": "Salmonidae",
+    "common_name": "Atlantic Salmon",
+    "habitat": "Anadromous",
+    "identity_percent": 89.16,
+    "confidence_score": 1,
+    "status": "Poor match - POSSIBLE NEW SPECIES!",
+    "sequence_id": "Sample_Mysterious_Species",
+    "sequence": "ATGGCACCTGGCTCTAGCTACTGGTCAACAAGATCCTCTGATGGTTAGTGCCGAGAACTGCTCGATGACGAAAAAAAAAAAAA"
+  }
+]
